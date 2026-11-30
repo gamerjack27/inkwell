@@ -1,0 +1,21 @@
+# .github/workflows/uptime-check.yml
+# Scheduled health check for staging. Runs on a timer, not on code changes.
+
+name: Staging Uptime Check
+
+on:
+  schedule:
+    - cron: "0 * * * *"   # top of every hour
+  workflow_dispatch:       # lets me run it by hand to test it
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping staging health endpoint
+        run: curl -fsS --max-time 120 --retry 2 --retry-delay 10 "$STAGING_URL/api/health"
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+        # 120s because a sleeping Render instance takes about a minute to wake
