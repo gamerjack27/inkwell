@@ -8,7 +8,7 @@ services:
     runtime: image
     plan: free
     image:
-      url: ghcr.io/gamerjack27/inkwell-server:d1aa4a1505cd8d6cdbd0e6deb9f8392862f7380d
+      url: ghcr.io/gamerjack27/inkwell-server:52e3c97674bda22c6b07a80a3d9e4bb7850e009c
       creds:
         fromRegistryCreds:
           name: ghcr-read-packages
@@ -30,7 +30,7 @@ services:
     runtime: image
     plan: free
     image:
-      url: ghcr.io/gamerjack27/inkwell-server:d1aa4a1505cd8d6cdbd0e6deb9f8392862f7380d
+      url: ghcr.io/gamerjack27/inkwell-server:52e3c97674bda22c6b07a80a3d9e4bb7850e009c
       creds:
         fromRegistryCreds:
           name: ghcr-read-packages
