@@ -1,12 +1,8 @@
 // client/src/lib/auth.js
 //
-// Verification fix: PostEditor needs to know the logged-in user's id to
-// send as authorId — the server doesn't derive identity from the token
-// itself until Lecture 15's requireAuth middleware, so until then the
-// client is the only source of authorId. Without this, every real
-// publish attempt below fails server-side with a Prisma
-// "Argument `author` is missing" error, invisible to every prior unit
-// and integration test because they all supplied authorId directly.
+// localStorage helpers for the token and the signed-in user.
+// Components shouldn't call these directly, they go through useAuth()
+// so React state and storage don't drift apart.
 
 const TOKEN_KEY = "inkwell_access_token";
 const USER_KEY = "inkwell_user";
@@ -28,8 +24,11 @@ export function saveUser(user) {
 }
 
 export function getUser() {
-  const raw = localStorage.getItem(USER_KEY);
-  return raw ? JSON.parse(raw) : null;
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY));
+  } catch {
+    return null; // bad JSON in storage, just act signed out
+  }
 }
 
 export function clearUser() {

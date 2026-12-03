@@ -28,12 +28,14 @@ test("full flow: register, publish, and browse (US-01, US-03, US-04 validation)"
 
   expect(registerRes.status).toBe(201);
   const { user, accessToken } = registerRes.body;
+  // only the public fields should come back from register
+  expect(user).toEqual({ id: expect.any(String), displayName: "Alice" });
 
   // Act: publish a real post as that user
   const publishRes = await request(app)
     .post("/api/posts")
     .set("Authorization", `Bearer ${accessToken}`)
-    .send({ authorId: user.id, title: "Hello, Inkwell", body: "My first real post." });
+    .send({ title: "Hello, Inkwell", body: "My first real post." });
 
   expect(publishRes.status).toBe(201);
 
@@ -71,6 +73,6 @@ test("a registered user can log in with the same credentials (US-01 + US-02 inte
     .send({ email: "bob@example.com", password: "correcthorse" });
 
   expect(loginRes.status).toBe(200);
-  expect(loginRes.body.user.email).toBe("bob@example.com");
+  expect(loginRes.body.user).toEqual({ id: expect.any(String), displayName: "Bob" });
   expect(loginRes.body.accessToken).toBeDefined();
 });

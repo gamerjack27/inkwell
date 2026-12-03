@@ -1,14 +1,8 @@
 // e2e/publish-flow.spec.js
 //
-// Section 4.1's device-diversity principle, and Section 4.2's chosen
-// headless-browser testing strategy, applied directly: the same user
-// journey is run once per viewport, not just once at an arbitrary
-// default size.
-//
-// Registration has no client-side UI anywhere in Inkwell (only Section
-// 6.1a's LoginForm exists) -- every account so far has been created via
-// curl. This test creates its account the same way, via a direct API
-// call, then drives the real UI for the login/publish journey.
+// Same user journey once per viewport (Section 4.1), now entirely
+// through the UI: register, publish, see the post with its author,
+// log out, log back in. Each viewport makes 2 auth requests.
 
 import { test, expect, devices } from "@playwright/test";
 
@@ -22,52 +16,49 @@ for (const viewport of viewports) {
   test.describe(`publish flow — ${viewport.name}`, () => {
     test.use({ viewport: viewport.viewport });
 
-    test("a registered user can log in and publish a post", async ({ page, request }) => {
-      // Verification fix: a fixed email/title collides across repeated
-      // runs of this suite against the same dev database (no isolated
-      // e2e database exists) -- register silently "fails" on a
-      // duplicate but login still succeeds against the stale account,
-      // and re-running the suite accumulates duplicate posts until
-      // Playwright's strict-mode element matching breaks. A per-run
-      // suffix sidesteps it.
+    test("a new user can register, publish, log out and log back in", async ({ page }) => {
+      // per-run suffix so repeated runs on the same database don't collide
       const runId = Date.now();
       const email = `e2e-${viewport.name}-${runId}@example.com`;
+      const displayName = `E2E${viewport.name}${runId}`;
       const title = `Hello from ${viewport.name} (${runId})`;
 
-      const registerRes = await request.post("http://localhost:4000/api/auth/register", {
-        data: { email, displayName: "E2E Tester", password: "correcthorse" },
-      });
-      expect(registerRes.ok()).toBe(true);
-
-      await page.goto("http://localhost:5173/login");
-
-      // Section 4.1: real interaction, not simulated events — Playwright
-      // drives an actual browser, so this exercises real focus order,
-      // real touch/click handling, and real CSS layout.
+      // register through the UI, which also signs the user in
+      await page.goto("http://localhost:5173/register");
+      await page.getByLabel("Display name").fill(displayName);
       await page.getByLabel("Email").fill(email);
       await page.getByLabel("Password").fill("correcthorse");
-      await page.getByRole("button", { name: "Log In" }).click();
+      await page.getByRole("button", { name: "Register" }).click();
 
       await expect(page).toHaveURL("http://localhost:5173/");
+      await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
 
+      // publish a post
       await page.getByRole("link", { name: "Write", exact: true }).click();
       await page.getByLabel("Title").fill(title);
       await page.getByLabel("Body").fill("Published end to end.");
       await page.getByRole("button", { name: "Publish" }).click();
 
-      // Verification fix: a bare getByText() here passes even when
-      // publishing fails server-side, because it matches the leftover
-      // value still sitting in the unsubmitted <input> -- the page
-      // never navigates away on failure, so the typed text is still
-      // technically "visible" on screen. Asserting the actual
-      // navigation first, then scoping the text check to a real post
-      // heading, makes this test fail the way it's supposed to when
-      // publishing is actually broken.
+      // check the navigation first, so a failed publish can't pass just
+      // because the title is still sitting in the unsubmitted form
       await expect(page).toHaveURL("http://localhost:5173/");
+      const post = page.getByRole("listitem").filter({ hasText: title });
+      await expect(post.getByRole("heading", { name: title })).toBeVisible();
+      await expect(post.getByText(`By ${displayName}`)).toBeVisible();
 
-      // Section 4.3 (UX testing): the actual, user-visible outcome —
-      // the new post genuinely appears in the rendered feed.
-      await expect(page.getByRole("heading", { name: title })).toBeVisible();
+      // log out: the signed-in links go away
+      await page.getByRole("button", { name: "Log out" }).click();
+      await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Write", exact: true })).toHaveCount(0);
+
+      // log back in with the same account
+      await page.getByRole("link", { name: "Log in" }).click();
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill("correcthorse");
+      await page.getByRole("button", { name: "Log In" }).click();
+
+      await expect(page).toHaveURL("http://localhost:5173/");
+      await expect(page.getByText(`Signed in as ${displayName}`)).toBeVisible();
     });
   });
 }

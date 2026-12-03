@@ -6,17 +6,28 @@ import { PostCard } from "./PostCard";
 
 export function Feed() {
   const [posts, setPosts] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
+    // before this, a failed request left the page on "Loading posts…" forever
     fetch("/api/posts?page=1")
-      .then((res) => res.json())
-      .then((data) => setPosts(data.posts));
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => setPosts(data.posts))
+      .catch(() => setFailed(true));
   }, []);
 
   return (
     <div>
       <h1 className="text-2xl font-bold text-gray-900 mb-6">Feed</h1>
-      {posts === null && <p className="text-gray-500">Loading posts…</p>}
+      {failed && (
+        <p role="alert" className="text-red-600">
+          Could not load posts. Please try again later.
+        </p>
+      )}
+      {!failed && posts === null && <p className="text-gray-500">Loading posts…</p>}
       {posts !== null && posts.length === 0 && (
         <div className="text-center py-12">
           <p className="text-gray-500">No posts yet.</p>
